@@ -110,7 +110,6 @@ if (-not (Test-Path -LiteralPath $launchPath)) {
             "request": "launch",
             "cwd": "${workspaceFolder}",
             "mainClass": "com.back_end.login_gcp.LoginGcpApplication",
-            "projectName": "login_gcp",
             "args": "",
             "envFile": "${env:LOCALAPPDATA}\\login-gcp-local\\settings.env"
         }

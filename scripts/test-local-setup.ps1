@@ -56,7 +56,8 @@ try {
     if (-not (Test-Path -LiteralPath $launchPath)) { throw 'VS Code launch configuration was not created.' }
     $launchConfiguration = Get-Content -Raw -LiteralPath $launchPath | ConvertFrom-Json
     if ($launchConfiguration.configurations[0].mainClass -ne 'com.back_end.login_gcp.LoginGcpApplication' -or
-        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env') {
+        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env' -or
+        $launchConfiguration.configurations[0].projectName) {
         throw 'VS Code launch configuration does not load local settings for the app.'
     }
     $settingsPath = Join-Path $env:LOCALAPPDATA 'login-gcp-local\settings.env'
@@ -84,7 +85,8 @@ try {
     if (-not (Test-Path -LiteralPath $launchPath)) { throw 'Start did not recreate launch.json.' }
     $launchConfiguration = Get-Content -Raw -LiteralPath $launchPath | ConvertFrom-Json
     if ($launchConfiguration.configurations[0].mainClass -ne 'com.back_end.login_gcp.LoginGcpApplication' -or
-        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env') {
+        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env' -or
+        $launchConfiguration.configurations[0].projectName) {
         throw 'Start created an incorrect launch configuration.'
     }
     $customLaunch = '{"configurations":[]}'
