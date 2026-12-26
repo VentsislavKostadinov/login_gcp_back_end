@@ -12,6 +12,7 @@ env:
   REGION: europe-west1
   PROJECT_ID: full-stack-gcp-app
   RUNTIME_SERVICE_ACCOUNT: login-gcp-runtime@full-stack-gcp-app.iam.gserviceaccount.com
+  BUILD_SERVICE_ACCOUNT: login-gcp-builder@full-stack-gcp-app.iam.gserviceaccount.com
 
 jobs:
   deploy:
@@ -61,6 +62,7 @@ jobs:
             --project "$PROJECT_ID" \
             --region "$REGION" \
             --service-account "$RUNTIME_SERVICE_ACCOUNT" \
+            --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILD_SERVICE_ACCOUNT" \
             --allow-unauthenticated \
             --env-vars-file "$env_file" \
             --quiet

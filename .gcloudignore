@@ -6,3 +6,4 @@ target
 .env
 .env.*
 gh-creds-*.json
+gha-creds-*.json
