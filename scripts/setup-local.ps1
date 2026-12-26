@@ -79,7 +79,34 @@ try {
     [IO.File]::WriteAllLines($stagedSettings, $lines, (New-Object System.Text.UTF8Encoding($false)))
     Move-Item -LiteralPath $stagedCredentials -Destination $credentialsPath -Force:$Force
     Move-Item -LiteralPath $stagedSettings -Destination $settingsPath -Force:$Force
+
+    $workspaceRoot = Split-Path -Parent $PSScriptRoot
+    $vscodeDirectory = Join-Path $workspaceRoot '.vscode'
+    $launchPath = Join-Path $vscodeDirectory 'launch.json'
+    if (-not (Test-Path -LiteralPath $launchPath)) {
+        New-Item -ItemType Directory -Path $vscodeDirectory -Force | Out-Null
+        $launchConfiguration = @'
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-LoginGcpApplication<login_gcp>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.back_end.login_gcp.LoginGcpApplication",
+            "projectName": "login_gcp",
+            "args": "",
+            "envFile": "${env:LOCALAPPDATA}\\login-gcp-local\\settings.env"
+        }
+    ]
+}
+'@
+        [IO.File]::WriteAllText($launchPath, $launchConfiguration, (New-Object System.Text.UTF8Encoding($false)))
+    }
+
     Write-Host 'Local setup complete. Start the app with: powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1'
+    Write-Host 'VS Code Run and Debug are configured. If VS Code was already open, reload the window.'
 } finally {
     Remove-Item -LiteralPath $staging -Recurse -Force
 }
