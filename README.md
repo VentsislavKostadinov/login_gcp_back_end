@@ -21,17 +21,17 @@ On each computer:
    access the project's local-development secrets. After sign-in, setup
    downloads the settings automatically.
 
-4. Start the backend from the VS Code terminal:
+4. Start the backend by opening `LoginGcpApplication.java` and clicking
+   **Run** (or **Debug**) above `main`. Setup creates a VS Code launch
+   configuration that loads the settings. You can also start it from the VS
+   Code terminal:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
    ```
 
-Run the start command each time you want to launch the app. It loads the local
-settings into the app's environment; launching the main class directly in VS
-Code does not load them automatically and can fail with a missing `MAIL_HOST`.
-
-The local backend listens on `http://localhost:8080`. Stop it with Ctrl+C.
+The local backend listens on `http://localhost:8080`. Stop it with VS Code's
+**Stop** button, or with Ctrl+C when started from the terminal.
 The frontend is allowed at `http://localhost:3000` by default.
 
 Setup downloads the Firebase service-account key, Firebase API key, Gmail

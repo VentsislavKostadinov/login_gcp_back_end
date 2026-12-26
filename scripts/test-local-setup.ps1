@@ -52,6 +52,13 @@ try {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $setup
     if ($LASTEXITCODE -ne 0) { throw 'Fresh setup failed.' }
     if (-not (Test-Path -LiteralPath $env:MOCK_LOGIN_FILE)) { throw 'Google sign-in was not started.' }
+    $launchPath = Join-Path $workspace '.vscode\launch.json'
+    if (-not (Test-Path -LiteralPath $launchPath)) { throw 'VS Code launch configuration was not created.' }
+    $launchConfiguration = Get-Content -Raw -LiteralPath $launchPath | ConvertFrom-Json
+    if ($launchConfiguration.configurations[0].mainClass -ne 'com.back_end.login_gcp.LoginGcpApplication' -or
+        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env') {
+        throw 'VS Code launch configuration does not load local settings for the app.'
+    }
     $startOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $start
     if ($LASTEXITCODE -ne 0 -or $startOutput -notcontains 'MOCK_START_OK') { throw 'Start failed.' }
     $ErrorActionPreference = 'Continue'
