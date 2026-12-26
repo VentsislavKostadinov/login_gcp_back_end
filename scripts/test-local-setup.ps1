@@ -59,14 +59,42 @@ try {
         $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env') {
         throw 'VS Code launch configuration does not load local settings for the app.'
     }
+    $settingsPath = Join-Path $env:LOCALAPPDATA 'login-gcp-local\settings.env'
+    $originalSettings = [IO.File]::ReadAllText($settingsPath)
+    Remove-Item -LiteralPath $launchPath
+    $env:MOCK_FAILURE = 'login'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $setup
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $launchPath)) { throw 'Setup with existing settings failed to recreate launch.json.' }
+    if ([IO.File]::ReadAllText($settingsPath) -ne $originalSettings) { throw 'Existing settings were changed.' }
+
+    $secondWorkspace = Join-Path $base 'second-clone'
+    New-Item -ItemType Directory -Path $secondWorkspace | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root 'scripts') -Destination $secondWorkspace -Recurse
+    Copy-Item -LiteralPath (Join-Path $workspace 'mvnw.cmd') -Destination $secondWorkspace
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $secondWorkspace 'scripts\setup-local.ps1')
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $secondWorkspace '.vscode\launch.json'))) {
+        throw 'Setup in a second clone did not reuse settings and create launch.json.'
+    }
+    $secondStartOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $secondWorkspace 'scripts\start-local.ps1')
+    if ($LASTEXITCODE -ne 0 -or $secondStartOutput -notcontains 'MOCK_START_OK') { throw 'Start in the second clone failed.' }
+
+    Remove-Item -LiteralPath $launchPath
     $startOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $start
     if ($LASTEXITCODE -ne 0 -or $startOutput -notcontains 'MOCK_START_OK') { throw 'Start failed.' }
-    $ErrorActionPreference = 'Continue'
-    $existingOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $setup 2>&1 | Out-String
-    $ErrorActionPreference = 'Stop'
-    if ($LASTEXITCODE -eq 0 -or $existingOutput -notmatch 'Local settings already exist') { throw 'Existing settings were not protected.' }
+    if (-not (Test-Path -LiteralPath $launchPath)) { throw 'Start did not recreate launch.json.' }
+    $launchConfiguration = Get-Content -Raw -LiteralPath $launchPath | ConvertFrom-Json
+    if ($launchConfiguration.configurations[0].mainClass -ne 'com.back_end.login_gcp.LoginGcpApplication' -or
+        $launchConfiguration.configurations[0].envFile -ne '${env:LOCALAPPDATA}\login-gcp-local\settings.env') {
+        throw 'Start created an incorrect launch configuration.'
+    }
+    $customLaunch = '{"configurations":[]}'
+    [IO.File]::WriteAllText($launchPath, $customLaunch)
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $setup
+    if ($LASTEXITCODE -ne 0 -or [IO.File]::ReadAllText($launchPath) -ne $customLaunch) { throw 'Existing launch configuration was changed.' }
+    $env:MOCK_FAILURE = ''
     & powershell -NoProfile -ExecutionPolicy Bypass -File $setup -Force
     if ($LASTEXITCODE -ne 0) { throw 'Forced refresh failed.' }
+    if ([IO.File]::ReadAllText($launchPath) -ne $customLaunch) { throw 'Forced refresh changed the existing launch configuration.' }
     $env:LOCALAPPDATA = Join-Path $base 'failure-case'
     New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
     $env:MOCK_FAILURE = 'login'
@@ -81,6 +109,13 @@ try {
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -eq 0 -or $failureOutput -notmatch 'Could not retrieve') { throw 'Secret failure was not reported.' }
     if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'login-gcp-local\settings.env')) { throw 'Failed setup left settings behind.' }
+    $partialDirectory = Join-Path $env:LOCALAPPDATA 'login-gcp-local'
+    New-Item -ItemType Directory -Path $partialDirectory -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $partialDirectory 'settings.env'), 'partial')
+    $ErrorActionPreference = 'Continue'
+    $partialOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $setup 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -eq 0 -or $partialOutput -notmatch 'Local settings are incomplete') { throw 'Incomplete local settings were not reported.' }
     Write-Output 'Mock sign-in, setup, start, refresh and failure checks passed.'
 } finally {
     Remove-Item -LiteralPath $base -Recurse -Force

@@ -5,34 +5,51 @@
 The local app connects to the **live** `full-stack-gcp-app` Firebase project.
 Changes made while testing can affect real users and data.
 
-On each computer:
+### 1. Set up this clone
 
-1. Install Git, JDK 25, [VS Code](https://code.visualstudio.com/), and the
-   [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). Open a new
-   PowerShell window after installation.
-2. Clone this repository and open its folder in VS Code.
-3. In the VS Code terminal, run the one-time setup:
+Install Git, JDK 25, [VS Code](https://code.visualstudio.com/) with the
+Extension Pack for Java, and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install).
+Open a new PowerShell window after installation. Clone the repository and
+open it in VS Code.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
-   ```
+Run this command in the VS Code terminal:
 
-   A browser opens for Google sign-in. Use an account that has permission to
-   access the project's local-development secrets. After sign-in, setup
-   downloads the settings automatically.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+```
 
-4. Start the backend by opening `LoginGcpApplication.java` and clicking
-   **Run** (or **Debug**) above `main`. Setup creates a VS Code launch
-   configuration that loads the settings. You can also start it from the VS
-   Code terminal:
+- **New device:** sign in when prompted; setup downloads the local settings.
+- **Device with existing local settings:** setup reuses them without signing in.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
-   ```
+Setup creates `.vscode\launch.json` for this clone if it is missing. This
+file is local and gitignored.
 
-The local backend listens on `http://localhost:8080`. Stop it with VS Code's
-**Stop** button, or with Ctrl+C when started from the terminal.
-The frontend is allowed at `http://localhost:3000` by default.
+### 2. Start the app
+
+Choose **one** of these options:
+
+- **VS Code:** open `LoginGcpApplication.java` and click **Run** above `main`.
+  Stop the app using VS Code's **Stop** button.
+- **Terminal:** run the command below. Stop the app with Ctrl+C.
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+  ```
+
+The app listens on `http://localhost:8080`. Don't start both options at the
+same time. The frontend is allowed at `http://localhost:3000` by default.
+
+### Troubleshooting local setup
+
+If VS Code doesn't pick up a newly created launch file, reload its window.
+Setup does not overwrite an existing launch file; it must load
+`${env:LOCALAPPDATA}\login-gcp-local\settings.env` for the application.
+
+To replace existing local settings with current secret versions, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -Force
+```
 
 Setup downloads the Firebase service-account key, Firebase API key, Gmail
 username and app password from Secret Manager. The Google account must have
@@ -48,8 +65,7 @@ The settings and service-account key are stored in
 `C:\Users\YourName\AppData\Local\login-gcp-local`), outside the repository. Treat them as
 passwords: do not commit, share, or put them on an untrusted computer. Anyone
 with the key can access the project's Firebase resources. Revoke the key if a
-computer or key is compromised. To replace existing local settings with the
-current secret versions, rerun step 3 with `-Force` at the end.
+computer or key is compromised.
 
 The previously exposed Gmail app password still needs to be rotated. After
 rotation, update the Cloud Run email setting and the
