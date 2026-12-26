@@ -9,8 +9,9 @@ on:
 
 env:
   SERVICE: login-gcp
-  REGION: europe-west3
-  PROJECT_ID: login-gcp-backend
+  REGION: europe-west1
+  PROJECT_ID: full-stack-gcp-app
+  RUNTIME_SERVICE_ACCOUNT: login-gcp-runtime@full-stack-gcp-app.iam.gserviceaccount.com
 
 jobs:
   deploy:
@@ -28,17 +29,38 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.FULL_STACK_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.FULL_STACK_GCP_SERVICE_ACCOUNT }}
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy to Cloud Run
+        env:
+          GOOGLE_CLOUD_PROJECT: ${{ env.PROJECT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FULL_STACK_FIREBASE_API_KEY }}
+          MAIL_HOST: ${{ secrets.MAIL_HOST }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
         run: |
+          set -euo pipefail
+          names=(GOOGLE_CLOUD_PROJECT FIREBASE_API_KEY MAIL_HOST MAIL_USERNAME MAIL_PASSWORD MAIL_FROM CORS_ALLOWED_ORIGINS)
+          for name in "${names[@]}"; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required deployment setting: $name" >&2
+              exit 1
+            fi
+          done
+          env_file="$RUNNER_TEMP/cloud-run-env.yaml"
+          trap 'rm -f "$env_file"' EXIT
+          python3 -c 'import json, os, sys; json.dump({name: os.environ[name] for name in sys.argv[2:]}, open(sys.argv[1], "w"))' "$env_file" "${names[@]}"
           gcloud run deploy "$SERVICE" \
             --source . \
             --project "$PROJECT_ID" \
             --region "$REGION" \
+            --service-account "$RUNTIME_SERVICE_ACCOUNT" \
             --allow-unauthenticated \
-            --set-env-vars "FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }},MAIL_HOST=${{ secrets.MAIL_HOST }},MAIL_USERNAME=${{ secrets.MAIL_USERNAME }},MAIL_PASSWORD=${{ secrets.MAIL_PASSWORD }},MAIL_FROM=${{ secrets.MAIL_FROM }},CORS_ALLOWED_ORIGINS=${{ secrets.CORS_ALLOWED_ORIGINS }}"
+            --env-vars-file "$env_file" \
+            --quiet
