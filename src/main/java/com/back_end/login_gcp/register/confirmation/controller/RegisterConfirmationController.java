@@ -1,6 +1,8 @@
 package com.back_end.login_gcp.register.confirmation.controller;
 
 import com.back_end.login_gcp.register.confirmation.dto.ConfirmRegistrationRequest;
+import com.back_end.login_gcp.register.confirmation.dto.ConfirmRegistrationResponse;
+import com.back_end.login_gcp.register.confirmation.dto.ResendConfirmationRequest;
 import com.back_end.login_gcp.register.confirmation.service.RegisterConfirmationService;
 import com.back_end.login_gcp.register.dto.RegisterUserResponse;
 import jakarta.validation.Valid;
@@ -25,5 +27,10 @@ public class RegisterConfirmationController {
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterUserResponse confirm(@Valid @RequestBody ConfirmRegistrationRequest request) {
         return registerConfirmationService.confirmRegistration(request);
+    }
+
+    @PostMapping("/resend-confirmation")
+    public ConfirmRegistrationResponse resend(@Valid @RequestBody ResendConfirmationRequest request) {
+        return registerConfirmationService.resendConfirmationCode(request.email());
     }
 }
