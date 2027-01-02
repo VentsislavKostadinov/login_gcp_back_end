@@ -7,7 +7,10 @@ import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.Precondition;
+import com.google.firebase.ErrorCode;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.AuthErrorCode;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.UserRecord;
@@ -64,6 +67,39 @@ public class RegisterConfirmationService {
         return new ConfirmRegistrationResponse(email, CODE_TTL_MINUTES);
     }
 
+    public ConfirmRegistrationResponse resendConfirmationCode(String email) {
+        DocumentSnapshot snapshot = getPendingRegistration(email);
+        if (!snapshot.exists()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No pending registration found for this email");
+        }
+
+        String code;
+        do {
+            code = generateCode();
+        } while (code.equals(snapshot.getString("code")));
+
+        Instant expiresAt = Instant.now().plus(CODE_TTL_MINUTES, ChronoUnit.MINUTES);
+        try {
+            firestore.collection(COLLECTION).document(email)
+                    .update(Map.of("code", code, "expiresAt", Timestamp.of(Date.from(expiresAt))),
+                            Precondition.updatedAt(snapshot.getUpdateTime()))
+                    .get();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not create the confirmation code");
+        } catch (ExecutionException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not create the confirmation code");
+        }
+
+        try {
+            sendEmail(email, code);
+        } catch (MailException exception) {
+            log.warn("Could not resend confirmation email to {}: {}", email, exception.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Could not send the confirmation email");
+        }
+        return new ConfirmRegistrationResponse(email, CODE_TTL_MINUTES);
+    }
+
     public RegisterUserResponse confirmRegistration(ConfirmRegistrationRequest request) {
         DocumentSnapshot snapshot = getPendingRegistration(request.email());
         if (!snapshot.exists()) {
@@ -72,7 +108,6 @@ public class RegisterConfirmationService {
 
         Timestamp expiresAt = snapshot.getTimestamp("expiresAt");
         if (expiresAt == null || Instant.now().isAfter(expiresAt.toDate().toInstant())) {
-            deletePendingRegistration(request.email());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confirmation code has expired");
         }
 
@@ -161,9 +196,15 @@ public class RegisterConfirmationService {
                     .setEmail(email)
                     .setPassword(password));
         } catch (FirebaseAuthException exception) {
-            log.warn("Firebase user creation failed: errorCode={}, message={}",
-                    exception.getAuthErrorCode(), exception.getMessage());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is invalid or already registered");
+            log.warn("Firebase user creation failed: authErrorCode={}, errorCode={}, message={}",
+                    exception.getAuthErrorCode(), exception.getErrorCode(), exception.getMessage());
+            if (exception.getAuthErrorCode() == AuthErrorCode.EMAIL_ALREADY_EXISTS) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+            }
+            if (exception.getErrorCode() == ErrorCode.INVALID_ARGUMENT) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid registration details");
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Authentication provider could not create the user");
         }
     }
 
