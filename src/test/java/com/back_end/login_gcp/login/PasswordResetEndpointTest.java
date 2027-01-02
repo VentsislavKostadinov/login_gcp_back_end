@@ -80,10 +80,10 @@ class PasswordResetEndpointTest {
 
     @Test
     void rejectsInvalidEmailWithoutContactingFirebase() throws Exception {
-        mvc.perform(post("/api/v1/users/forgot-password").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/users/login/forgot-password").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"not-an-email\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/v1/users/forgot-password").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/users/login/forgot-password").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(firebaseApp, mailSender);
@@ -97,19 +97,19 @@ class PasswordResetEndpointTest {
             when(firebaseAuth.generatePasswordResetLink("person@example.com"))
                     .thenThrow(error).thenReturn("https://example.com/reset-link");
 
-            mvc.perform(post("/api/v1/users/forgot-password").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/v1/users/login/forgot-password").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"email\":\"person@example.com\"}"))
                     .andExpect(status().isBadGateway());
 
             doThrow(new MailSendException("SMTP unavailable")).when(mailSender).send(any(SimpleMailMessage.class));
-            mvc.perform(post("/api/v1/users/forgot-password").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/v1/users/login/forgot-password").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"email\":\"person@example.com\"}"))
                     .andExpect(status().isBadGateway());
         }
     }
 
     private void request(String body) throws Exception {
-        mvc.perform(post("/api/v1/users/forgot-password").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/v1/users/login/forgot-password").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
     }
