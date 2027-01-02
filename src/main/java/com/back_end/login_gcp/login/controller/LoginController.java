@@ -31,7 +31,7 @@ public class LoginController {
         return userLoginService.login(request);
     }
 
-    @PostMapping("/forgot-password")
+    @PostMapping("/login/forgot-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordResetService.sendResetEmail(request.email());
